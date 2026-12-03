@@ -1,0 +1,11 @@
+{
+  "title": "Lingora",
+  "description": "Learn Kannada or Japanese with structured lessons, unlimited practice, personalized revision, and an AI tutor for building real-world communication skills.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

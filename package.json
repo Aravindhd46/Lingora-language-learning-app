@@ -1,0 +1,34 @@
+{
+  "name": "figma-make-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:full": "node build-tools/dev.mjs",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/learning.mjs && node tests/curriculum.mjs && node tests/practice.mjs && node tests/account-client.mjs && node --test server/backend.test.mjs",
+    "test:browser": "node tests/browser/smoke.mjs && node tests/browser/offline.mjs && node tests/browser/dev-launcher.mjs",
+    "curriculum:report": "node tests/curriculum.mjs --write-report",
+    "build": "vite build",
+    "preview": "vite preview",
+    "format": "oxfmt"
+  },
+  "dependencies": {
+    "lucide-react": "^1.86.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "oxfmt": "^0.76.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.1.7"
+  }
+}

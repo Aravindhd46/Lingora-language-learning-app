@@ -1,0 +1,83 @@
+name: Lingora Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/android-apk.yml'
+      - '.figma/**'
+      - 'src/**'
+      - 'public/**'
+      - 'android/**'
+      - 'build-tools/**'
+      - 'capacitor.config.json'
+      - 'index.html'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+
+      - name: Install pnpm and web dependencies
+        run: |
+          npm install --global pnpm@10.34.3
+          pnpm install --frozen-lockfile
+          # Resolve the Android wrapper on Linux, where pnpm can create symlinks.
+          pnpm add --save-exact @capacitor/core@8.6.3 @capacitor/android@8.6.3 @capacitor/cli@8.6.3
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK Platform 36
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          subprocess.run(["sdkmanager", "--licenses"], input="y\n" * 256, text=True, check=True)
+          PY
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Build web bundle and synchronize Capacitor
+        run: |
+          pnpm run typecheck
+          pnpm run build --mode android
+          if [ ! -f android/gradlew ]; then
+            pnpm exec cap add android
+          fi
+          pnpm exec cap sync android
+          chmod +x android/gradlew
+
+      - name: Build and verify debug APK
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          unzip -t "$apk" assets/public/index.html
+          cp "$apk" "$RUNNER_TEMP/Lingora-debug.apk"
+
+      - name: Upload Lingora APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lingora-debug
+          path: ${{ runner.temp }}/Lingora-debug.apk
+          if-no-files-found: error
+          retention-days: 14
