@@ -71,6 +71,7 @@ type UserState = {
   email: string;
   language: LanguageCode;
   teaching: "English" | "Tamil";
+  narrate?: boolean;
   level: string;
   goal: number;
   completed: Record<LanguageCode, string[]>;
@@ -323,6 +324,7 @@ function App() {
           answer={answer}
           checked={checked}
           teaching={state.teaching}
+          narrate={state.narrate}
           displayMode={resolveDisplayMode(state.displayMode, state.romanisation)}
           saved={state.saved}
           onAnswer={setAnswer}
@@ -1412,7 +1414,15 @@ function Profile({
       </div>
       <SectionHeader title="Learning preferences" />
       <div className="settings-card">
-        <SettingRow label="Teaching language" value={state.teaching} />
+        <label className="display-preference">
+          <span>Teaching language</span>
+          <select value={state.teaching} onChange={(event) => patch({ teaching: event.target.value as UserState["teaching"] })}>
+            <option>English</option>
+            <option>Tamil</option>
+          </select>
+        </label>
+        <SettingRow label="Automatic lesson narration" toggle active={Boolean(state.narrate)}
+          onClick={() => patch({ narrate: !state.narrate })} />
         <SettingRow
           label="Daily learning goal"
           value={state.goal ? `${state.goal} min` : "Flexible"}
@@ -1571,6 +1581,7 @@ function LessonPlayer({
   answer,
   checked,
   teaching,
+  narrate,
   displayMode,
   saved,
   onAnswer,
@@ -1585,6 +1596,7 @@ function LessonPlayer({
   answer: string;
   checked: boolean;
   teaching: string;
+  narrate?: boolean;
   displayMode: DisplayMode;
   saved: string[];
   onAnswer: (a: string) => void;
@@ -1631,7 +1643,10 @@ function LessonPlayer({
           <span className="eyebrow">TODAY’S CONVERSATION</span>
           <h1>{lesson.title}</h1>
           <p>{introduction}</p>
-          <SpeakText text={introduction} locale="en-IN" label="Listen to the introduction" />
+          {teaching === "Tamil" && <p lang="ta">முதலில் சொற்களையும் அவற்றின் பொருளையும் கேளுங்கள். பின்னர் எடுத்துக்காட்டைப் படித்து உரக்கச் சொல்லிப் பாருங்கள்.</p>}
+          <SpeakText auto={narrate}
+            text={teaching === "Tamil" ? "முதலில் சொற்களையும் அவற்றின் பொருளையும் கேளுங்கள். பின்னர் எடுத்துக்காட்டைப் படித்து உரக்கச் சொல்லிப் பாருங்கள்." : introduction}
+            locale={teaching === "Tamil" ? "ta-IN" : "en-IN"} label="Listen to the introduction" />
         </div>
       )}
       {!showIntroduction && vocab && (
@@ -1652,7 +1667,7 @@ function LessonPlayer({
             <WordText word={vocab} mode={displayMode} />
             <span className="word-divider" />
             <h2>{teaching === "Tamil" ? vocab.tamil : vocab.meaning}</h2>
-            <SpeakText text={teaching === "Tamil" ? vocab.tamil : vocab.meaning} locale={teaching === "Tamil" ? "ta-IN" : "en-IN"} label="Listen to the meaning" />
+            <SpeakText auto={narrate} text={teaching === "Tamil" ? vocab.tamil : vocab.meaning} locale={teaching === "Tamil" ? "ta-IN" : "en-IN"} label="Listen to the meaning" />
           </div>
           <div className="example-card">
             <span>EXAMPLE</span>
@@ -1729,6 +1744,7 @@ function LessonPlayer({
             <div>
               <b>{correct ? "That’s right!" : "Almost there"}</b>
               <p>{exercise.explanation}</p>
+              <SpeakText text={exercise.explanation} locale="en-IN" label="Hear answer explanation" />
               {expression && <SpeechButton word={expression} />}
             </div>
           </div>

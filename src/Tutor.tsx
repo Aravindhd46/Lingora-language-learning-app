@@ -1,5 +1,7 @@
+import { SpeakText } from "./learning";
+import { recognizeOnce } from "./recognition";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Languages, MessageCircle, Mic, Send, Star, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Languages, MessageCircle, Mic, Send, Star } from "lucide-react";
 import { api } from "./account";
 import { allLessons, languageMeta, type LanguageCode } from "./content";
 
@@ -13,14 +15,6 @@ const modes = [
 ] as const;
 export type TutorMode = typeof modes[number]["id"];
 type Message = { role: "user" | "assistant"; content: string };
-type Recognition = {
-  lang: string;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  abort(): void;
-};
 
 export function TutorDashboard({ language, signedIn, onChat, onSignIn }: {
   language: LanguageCode;
@@ -93,8 +87,7 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
   const [listening, setListening] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const messageArea = useRef<HTMLDivElement>(null);
-  const speaking = useRef(false);
-  const recognition = useRef<Recognition | null>(null);
+  const recognition = useRef<AbortController | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const query = "/tutor/history?" + new URLSearchParams({ language, mode });
 
@@ -112,11 +105,8 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
     loadHistory();
     return () => {
       activeRequest.current?.abort();
-      if (speaking.current) window.speechSynthesis?.cancel();
-      if (recognition.current) {
-        recognition.current.onresult = recognition.current.onerror = recognition.current.onend = null;
-        recognition.current.abort();
-      }
+      recognition.current?.abort();
+      recognition.current = null;
     };
   }, [query, accountId]);
 
@@ -141,28 +131,11 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
     }
   }
 
-  function readReply(content: string) {
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
-      return setError("Audio playback is unavailable in this browser.");
-    }
-    const target = language === "kn" ? /\p{Script=Kannada}/u : /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
-    const textForAudio = content.split(/\n+|(?<=[.!?。！？])\s+/u).filter((sentence) => target.test(sentence)).join(" ");
-    if (!textForAudio) return setError("This reply has no native-script phrase to read.");
-    const locale = language === "kn" ? "kn-IN" : "ja-JP";
-    const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith(language));
-    if (!voice) return setError("No " + languageMeta[language].name + " playback voice is available.");
-    setError("");
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(textForAudio);
-    utterance.lang = locale;
-    utterance.voice = voice;
-    speaking.current = true;
-    utterance.onend = () => { speaking.current = false; };
-    utterance.onerror = (event) => {
-      speaking.current = false;
-      if (!["canceled", "interrupted"].includes(event.error)) setError("Playback was interrupted.");
-    };
-    window.speechSynthesis.speak(utterance);
+  function audioPhrase(content: string) {
+    const nativeLines = language === "kn"
+      ? content.match(/[\p{Script=Kannada}\s,.!?]+/gu)
+      : content.match(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}、。！？ー々・\s]+/gu);
+    return nativeLines?.join(" ").trim().slice(0, 600) ?? "";
   }
 
   async function send() {
@@ -192,22 +165,23 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
     }
   }
 
-  function dictate() {
-    const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
-    const Recognizer = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    if (!Recognizer) return setError("Voice input is unavailable in this browser.");
-    const session = new Recognizer();
-    session.lang = language === "kn" ? "kn-IN" : "ja-JP";
-    session.onresult = (event) => setText(event.results[0]?.[0]?.transcript.slice(0, 2000) ?? "");
-    session.onerror = () => setError("Voice input failed. Check microphone access or type your message.");
-    session.onend = () => { setListening(false); recognition.current = null; };
+  async function dictate() {
+    if (recognition.current) { recognition.current.abort(); return; }
+    const controller = new AbortController();
+    recognition.current = controller;
+    setError("");
+    setListening(true);
     try {
-      setError("");
-      session.start();
-      recognition.current = session;
-      setListening(true);
-    } catch {
-      setError("Voice input could not start.");
+      const result = await recognizeOnce(language === "kn" ? "kn-IN" : "ja-JP", controller.signal);
+      if (result) setText(result.slice(0, 2000));
+      else setError("No speech was recognised.");
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Voice input failed.");
+    } finally {
+      if (recognition.current === controller) {
+        recognition.current = null;
+        setListening(false);
+      }
     }
   }
 
@@ -225,7 +199,10 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
           <div key={index} className={message.role === "assistant" ? "message ai" : "message user"}>
             <span className="sender">{message.role === "assistant" ? "Lio" : "You"}</span>
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.content}</p>
-            {message.role === "assistant" && <button type="button" onClick={() => readReply(message.content)}><Volume2 /> Listen to phrases</button>}
+            {message.role === "assistant" && audioPhrase(message.content) && <>
+              <SpeakText text={audioPhrase(message.content)} locale={language === "kn" ? "kn-IN" : "ja-JP"} label="Listen to phrases" />
+              <SpeakText text={audioPhrase(message.content)} locale={language === "kn" ? "kn-IN" : "ja-JP"} label="Listen slowly" slow />
+            </>}
           </div>
         ))}
         {!messages.length && historyReady && !busy && <p>Send a message to begin.</p>}
@@ -244,7 +221,7 @@ export function TutorChat({ language, mode, scenario, learningContext, accountId
         </div>
       )}
       <form className="chat-input" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <button type="button" aria-label="Dictate a message" onClick={dictate} disabled={listening || busy}><Mic /></button>
+        <button type="button" aria-label={listening ? "Stop dictation" : "Dictate a message"} onClick={dictate} disabled={busy}><Mic /></button>
         <input value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} aria-label="Message to Lio" placeholder={listening ? "Listening" : "Type your reply"} />
         <button className="send-button" aria-label="Send message" disabled={busy || !historyReady || !text.trim()}><Send /></button>
       </form>

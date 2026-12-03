@@ -57,3 +57,11 @@ After a successful run, open its **Artifacts** section and download **Lingora-de
 
 The GitHub runner installs the Android toolchain and builds the APK. The package bundles guest lessons, while sign-in, sync, and AI require Android backend integration. A debug build from another runner may have a different signing key, so Android can reject it as an update to a previously installed debug APK. Export or sync any progress you need before uninstalling an earlier build.
 
+
+## Android voice testing
+
+The Android workflow renders original curriculum text offline with Open JTalk (Japanese) and eSpeak NG (Kannada, Tamil and English). It packages the deduplicated MP3s and engine notices in the APK. This synthetic audio is a pronunciation aid and awaits native-speaker listening review. Normal and slow controls use the same clip with pitch-preserving playback. Profile offers optional automatic narration and a teaching-language switch. The Tamil lesson opening is a generic guided instruction; contextual introductions and grammar explanations without authored Tamil translations remain in English.
+
+On the target phone, with network disconnected, play a Kannada word and Japanese phrase at both speeds, play a dialogue example, and play a Tamil vocabulary meaning. Turn automatic narration on and navigate out mid-playback. In Practice > Speaking, use Say it aloud, grant microphone access, read the phrase, and check the transcript. Try Stop listening, silence, denial, retry and putting the app in the background. Separately select Record and listen back to verify actual capture, the input meter and clip playback. The speech service and the separate record-and-replay flow have distinct microphone sessions.
+
+Recognition is provided by Android and can depend on the installed recognition service, network, and language support. Exact transcript feedback is not acoustic scoring. Lingora never generates an acoustic score from transcript comparison. Acoustic feedback and online synthesis require the configured backend gateways. No provider account was provisioned.

@@ -19,6 +19,12 @@ The current combined targets are 60 populated units, 300 complete lessons, 3,000
 | Offline and release setup | Tested | Chrome exercised the built PWA and offline reload. README, launch script, environment template, and server operations document describe local and hosted setup. Public deployment and real hosted verification have not been performed. |
 | Native review and live providers | Blocked | Native review of Kannada/Japanese and Tamil glosses, a live AI provider, both speech gateways by locale, deployed mail, and Google credentials are external inputs. |
 
+## Voice repair
+
+- Bundled curriculum speech is generated in the Android workflow from the authored native text. Voice playback uses bundled audio, cached online clips, native Android TTS and browser TTS when applicable.
+- Added bounded Android speech-recognition integration, cancellation, transcript feedback, microphone metering in recording mode, shared Tutor audio controls and opt-in narration. Recording playback and recognition are separate capture modes.
+- Physical-device verification of Android playback, permissions, service responses and language accuracy remains open. See the Android voice testing checklist in README.md.
+
 ## Latest continuation checkpoint
 
 - Compared GitHub main with the original source commit. Remote changes since that baseline were the working Android SDK workflow and PNG attributes. Local source changes were applied atop that state.

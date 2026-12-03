@@ -1,3 +1,4 @@
+import { claimVoice, stopVoice } from "./voice";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "./account";
@@ -11,19 +12,26 @@ export function Recorder({ word, accountId }: { word?: Vocab; accountId?: string
   const [assessing, setAssessing] = useState(false);
   const audioData = useRef<Blob | null>(null);
   const upload = useRef<AbortController | null>(null);
+  const [level, setLevel] = useState(0);
   const [clip, setClip] = useState("");
   const [status, setStatus] = useState("idle");
   const stop = useRef<(() => void) | null>(null);
   const dispose = useRef<(() => void) | null>(null);
   const generation = useRef(0);
-  useEffect(() => () => {
-    generation.current++;
-    dispose.current?.();
-    upload.current?.abort();
+  useEffect(() => {
+    const onHidden = () => { if (document.hidden) stop.current?.(); };
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      generation.current++;
+      document.removeEventListener("visibilitychange", onHidden);
+      dispose.current?.();
+      upload.current?.abort();
+    };
   }, []);
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip); }, [clip]);
 
   async function start() {
+    stopVoice();
     const request = ++generation.current;
     setStatus("requesting");
     setAssessment(null);
@@ -40,9 +48,28 @@ export function Recorder({ word, accountId }: { word?: Vocab; accountId?: string
       }
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
+      const relinquish = claimVoice(() => stop.current?.());
+      let sound: AudioContext | undefined;
+      let meter = 0;
+      try {
+        sound = new AudioContext();
+        const analyser = sound.createAnalyser();
+        analyser.fftSize = 256;
+        sound.createMediaStreamSource(stream).connect(analyser);
+        const points = new Uint8Array(analyser.fftSize);
+        meter = window.setInterval(() => {
+          analyser.getByteTimeDomainData(points);
+          const energy = Math.sqrt(points.reduce((sum, point) => sum + ((point - 128) / 128) ** 2, 0) / points.length);
+          setLevel(Math.min(1, energy * 3));
+        }, 100);
+      } catch { /* Capture can continue without audio metering. */ }
       const timer = window.setTimeout(() => stop.current?.(), 15000);
       const release = () => {
         window.clearTimeout(timer);
+        window.clearInterval(meter);
+        if (sound) void sound.close().catch(() => {});
+        relinquish();
+        setLevel(0);
         tracks.forEach((track) => track.stop());
         dispose.current = stop.current = null;
       };
@@ -125,6 +152,7 @@ export function Recorder({ word, accountId }: { word?: Vocab; accountId?: string
         onClick={status === "recording" ? () => stop.current?.() : start}>
         {status === "recording" ? "Stop recording" : status === "requesting" ? "Waiting for microphone" : "Record and listen back"}
       </button>
+      {status === "recording" && <meter aria-label="Microphone input level" min={0} max={1} value={level} />}
       {clip && <audio controls src={clip} aria-label="Your recording" style={{ width: "100%" }} />}
       {status === "empty" && <p role="status">No audio was captured. Try again.</p>}
       {status === "error" && <p role="status">Recording is unavailable. Check browser microphone permissions.</p>}

@@ -8,7 +8,7 @@
     "dev:full": "node build-tools/dev.mjs",
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/learning.mjs && node tests/curriculum.mjs && node tests/practice.mjs && node tests/account-client.mjs && node --test server/backend.test.mjs",
+    "test": "node tests/voice.mjs && node tests/learning.mjs && node tests/curriculum.mjs && node tests/practice.mjs && node tests/account-client.mjs && node --test server/backend.test.mjs",
     "test:browser": "node tests/browser/smoke.mjs && node tests/browser/offline.mjs && node tests/browser/dev-launcher.mjs",
     "curriculum:report": "node tests/curriculum.mjs --write-report",
     "build": "vite build",

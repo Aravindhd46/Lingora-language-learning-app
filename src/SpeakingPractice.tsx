@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Vocab } from "./content";
-
-type Recognition = {
-  lang: string;
-  start(): void;
-  abort(): void;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-};
+import { recognitionProvider, recognizeOnce } from "./recognition";
 
 export function normalizeSpeech(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
@@ -16,63 +8,49 @@ export function normalizeSpeech(text: string) {
 
 export function SpeakingPractice({ word }: { word: Vocab }) {
   const [status, setStatus] = useState("");
+  const [transcript, setTranscript] = useState("");
   const [busy, setBusy] = useState(false);
-  const active = useRef<Recognition | null>(null);
-  useEffect(() => () => {
-    const recognition = active.current;
-    if (!recognition) return;
-    recognition.onresult = recognition.onerror = recognition.onend = null;
-    recognition.abort();
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const onHidden = () => { if (document.hidden) active.current?.abort(); };
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      active.current?.abort();
+      active.current = null;
+    };
   }, []);
 
-  function listen() {
-    const browser = window as Window & {
-      SpeechRecognition?: new () => Recognition;
-      webkitSpeechRecognition?: new () => Recognition;
-    };
-    const SpeechRecognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setStatus("Speech recognition is unavailable in this browser.");
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = word.id.startsWith("kn-") ? "kn-IN" : "ja-JP";
-    let heard = false;
+  async function listen() {
+    if (active.current) { active.current.abort(); return; }
+    const controller = new AbortController();
+    active.current = controller;
     setStatus("");
-    recognition.onresult = (event) => {
-      heard = true;
-      const transcript = event.results[0]?.[0]?.transcript ?? "";
-      const match = [word.word, word.roman].some((expected) =>
-        normalizeSpeech(expected) === normalizeSpeech(transcript),
-      );
-      setStatus(match
-        ? `Recognised “${transcript}”. The phrase matches the target.`
-        : `Recognised “${transcript}”. Listen to the target and try the full phrase again.`);
-    };
-    recognition.onerror = () => {
-      heard = true;
-      setStatus("Speech recognition failed. Check microphone access and try again.");
-    };
-    recognition.onend = () => {
-      active.current = null;
-      setBusy(false);
-      if (!heard) setStatus("No speech was recognised. Try again.");
-    };
+    setTranscript("");
+    setBusy(true);
     try {
-      recognition.start();
-      active.current = recognition;
-      setBusy(true);
-    } catch {
-      setStatus("Speech recognition could not start. Try again.");
+      const result = await recognizeOnce(word.id.startsWith("kn-") ? "kn-IN" : "ja-JP", controller.signal);
+      if (!result) { setStatus("No speech was recognised. Try again in a quiet place."); return; }
+      setTranscript(result);
+      const match = [word.word, word.roman].some((expected) => normalizeSpeech(expected) === normalizeSpeech(result));
+      setStatus(match
+        ? "The transcript matches the target phrase."
+        : "The transcript differs from the target. Replay the model, then try the whole phrase slowly.");
+    } catch (error) {
+      if (active.current === controller) setStatus(error instanceof Error ? error.message : "Speech recognition failed.");
+    } finally {
+      if (active.current === controller) { active.current = null; setBusy(false); }
     }
   }
 
   return (
     <div className="speaking-practice">
-      <button type="button" className="secondary-button" disabled={busy} onClick={listen}>
-        {busy ? "Listening…" : "Say it aloud"}
+      <button type="button" className="secondary-button" onClick={() => void listen()}>
+        {busy ? "Stop listening" : "Say it aloud"}
       </button>
-      <small>Checks the phrase using browser speech recognition. The browser may use an online service.</small>
+      <small>{recognitionProvider()}. Transcript feedback checks the words heard.</small>
+      {busy && <p role="status">Listening. Speak the displayed expression.</p>}
+      {transcript && <p>Recognised: {transcript}</p>}
       {status && <p role="status">{status}</p>}
     </div>
   );
