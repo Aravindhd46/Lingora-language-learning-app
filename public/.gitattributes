@@ -1,2 +1,7 @@
 # AgentPlat packages this default favicon directly from source without LFS hydration.
 favicon.png -filter -diff -merge -text
+
+# Keep small bundled APK assets as ordinary Git blobs.
+assets/lingora-192.png -filter -diff -merge -text
+assets/lingora-512.png -filter -diff -merge -text
+assets/lingora-companion.png -filter -diff -merge -text
