@@ -1,3 +1,4 @@
+import { japaneseAdditional } from "./japaneseAdditional";
 import { kannadaLiteracy } from "./kannadaLiteracy";
 import { kannadaAdvanced } from "./kannadaAdvanced";
 import { japaneseAdvanced } from "./japaneseAdvanced";
@@ -335,6 +336,7 @@ const courseUnits: Record<LanguageCode, Unit[]> = {
     ...japaneseCourse,
     ...japaneseReading,
     ...japaneseAdvanced,
+    ...japaneseAdditional,
   ],
 };
 

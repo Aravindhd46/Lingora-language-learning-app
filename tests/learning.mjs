@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 try {
+  const { activeDayStreak } = await server.ssrLoadModule('/src/streak.ts');
+  const date = (day, hours = 9) => new Date(2026, 2, day, hours).getTime();
+  assert.equal(activeDayStreak([date(7), date(8), date(8, 10), date(9)], new Date(date(9))), 3);
+  assert.equal(activeDayStreak([date(7), date(8)], new Date(date(9))), 2);
+  assert.equal(activeDayStreak([date(6), date(9, 20), NaN], new Date(date(9))), 0);
   const { allLessons } = await server.ssrLoadModule('/src/content.ts');
   const { resolveDisplayMode } = await server.ssrLoadModule('/src/learning.tsx');
   const { normalizeSpeech } = await server.ssrLoadModule('/src/SpeakingPractice.tsx');

@@ -101,7 +101,8 @@ if (process.argv.includes("--write-report")) {
   const table = summaries.map((course) => "| " + (course.code === "kn" ? "Kannada" : "Japanese") +
     " | " + columns.map((key) => course[key]).join(" | ") + " |");
   table.push("| **Combined** | " + columns.map(sum).join(" | ") + " |");
-  table.push("| **Required minimum** | 60 | 300 | 3,000 | 6,000 | 200 | - |");
+  table.push("| **Minimum per course** | 30 | 150 | 1,500 | 3,000 | 100 | - |");
+  table.push("| **Combined minimum** | 60 | 300 | 3,000 | 6,000 | 200 | - |");
   const result = [
     "# Lingora curriculum coverage", "",
     "| Course | Populated units | Available lessons | Distinct native expressions | Distinct question/answer pairs | Distinct dialogues | Lessons awaiting language review |",

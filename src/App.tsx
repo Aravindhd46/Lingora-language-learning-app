@@ -1,3 +1,4 @@
+import { activeDayStreak } from "./streak";
 import { DialoguePractice, LessonRevision, ListeningActivity, SentenceActivity, lessonActivities, lessonLength } from "./lessonActivities";
 import { coursePath, coursePaths, type CoursePath } from "./coursePaths";
 import { GoogleSignIn } from "./GoogleSignIn";
@@ -444,6 +445,7 @@ function App() {
             completed={completed.length}
             onLesson={() => beginLesson()}
             onLanguage={() => setModal("language")}
+            onPractice={(mode) => startPractice({ ...defaultPractice, mode })}
             onTab={setTab}
           />
         )}
@@ -995,6 +997,7 @@ function HomeDashboard({
   completed,
   onLesson,
   onLanguage,
+  onPractice,
   onTab,
 }: {
   state: UserState;
@@ -1002,6 +1005,7 @@ function HomeDashboard({
   completed: number;
   onLesson: () => void;
   onLanguage: () => void;
+  onPractice: (mode: PracticeMode) => void;
   onTab: (t: Tab) => void;
 }) {
   const unit = curriculum[state.language].find((candidate) => candidate.lessons.includes(lesson));
@@ -1010,6 +1014,10 @@ function HomeDashboard({
     .flatMap((item) => item.vocab.map((word) => word.id)));
   const attempts = Object.entries(state.practiceAttempts ?? {}).filter(([id]) => id.startsWith(state.language + "-"))
     .flatMap(([, items]) => items);
+  const streak = activeDayStreak([
+    ...(state.lessonActivity ?? []).filter((entry) => entry.language === state.language).map((entry) => entry.at),
+    ...attempts.map((entry) => entry.at),
+  ]);
   const today = new Date().toDateString();
   const todayMinutes = Math.floor((state.lessonActivity ?? []).filter((entry) =>
     entry.language === state.language && new Date(entry.at).toDateString() === today,
@@ -1072,17 +1080,17 @@ function HomeDashboard({
               ? "Goal reached. Keep going!"
               : `${Math.max(0, state.goal - todayMinutes)} minutes to your goal`}
           </h3>
-          <p>Learning is always unlimited.</p>
+          <p>{streak > 0 ? streak + "-day learning streak" : "Complete a lesson or practice to start a streak."}</p>
         </div>
       </section>
       <SectionHeader title="Quick practice" action="See all" onAction={() => onTab("practice")} />
       <div className="quick-row">
-        {[
+        {([
           { icon: Brain, label: "Vocabulary" },
           { icon: Headphones, label: "Listening" },
           { icon: Mic, label: "Speaking" },
-        ].map(({ icon: Icon, label }) => (
-          <button key={label} onClick={() => onTab("practice")}>
+        ] as const).map(({ icon: Icon, label }) => (
+          <button key={label} onClick={() => onPractice(label)}>
             <span>
               <Icon />
             </span>

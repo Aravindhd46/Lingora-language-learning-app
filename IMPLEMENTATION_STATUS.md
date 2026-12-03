@@ -19,6 +19,15 @@ The current combined targets are 60 populated units, 300 complete lessons, 3,000
 | Offline and release setup | Tested | Chrome exercised the built PWA and offline reload. README, launch script, environment template, and server operations document describe local and hosted setup. Public deployment and real hosted verification have not been performed. |
 | Native review and live providers | Blocked | Native review of Kannada/Japanese and Tamil glosses, a live AI provider, both speech gateways by locale, deployed mail, and Google credentials are external inputs. |
 
+## Latest continuation checkpoint
+
+- Compared GitHub main with the original source commit. Remote changes since that baseline were the working Android SDK workflow and PNG attributes. Local source changes were applied atop that state.
+- Kannada has 77 units and 152 lessons. Japanese has 53 units and 150 lessons, including eight newly authored lessons. The unit, lesson and scenario counts now meet the numerical minimums in both courses. Content remains marked for native-language review.
+- Remaining authored coverage: Kannada needs 934 distinct expressions and 2,416 question-answer pairs. Japanese needs 949 distinct expressions and 2,449 question-answer pairs. Runtime variations are excluded.
+- Home streaks use recorded lesson completions and practice attempts from the selected course. Quick practice launches the selected mode. Learn has a distinct advanced course filter.
+- Android build configuration declares microphone permissions and checks RECORD_AUDIO in the packaged APK. Physical-device microphone capture, playback and speech recognition still require device testing. The bundled APK has same-origin localhost API URLs; Android account, sync and tutor need a reachable HTTPS backend and a validated Android authentication transport before release.
+- Live Google OAuth, AI, acoustic feedback, hosted voices and email require actual provider configuration. Backend tests use mocked provider responses. Native-speaker review of Kannada and Japanese and review of Tamil explanations remain open.
+
 ## Historical progress log
 
 - **Tested** · Vite bound to 127.0.0.1:8443 and returned HTTP 200 during the Windows terminal check.
